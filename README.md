@@ -2,8 +2,11 @@
 
 One git workflow for every repo that coding agents work in (Claude Code, opencode,
 agy, or a person). `work` is a single Rust binary that shells out to `git`, so hooks,
-config and the index behave exactly as with plain git. Nothing here depends on one
+config and the index behave exactly as with plain git. Nothing in it depends on one
 agent's features.
+
+The second binary, [`rjob`](#rjob-long-jobs-on-remote-hosts), runs long jobs on remote
+hosts and wakes the agent session when they end.
 
 ## The workflow
 
@@ -74,17 +77,56 @@ checks the message the same way. Removed lines never match, so cleaning up is ne
 - `work hook pre-commit --all` checks every tracked file (its working copy) and its name,
   for a one-off check of the whole tree.
 
+## rjob: long jobs on remote hosts
+
+A job started with `nohup` over ssh gets lost: nobody notices when it ends, and `pkill -f`
+hits the wrong process. `rjob` runs it as a named systemd unit and tells the session that
+started it when it ends, stalls or is due a check-in. Waiting costs the agent nothing.
+
+```bash
+rjob start gpu1 render --then "compare with run 1" [--mem 40G] [--max 5h] [--progress out.jsonl] -- python3 render.py
+rjob status [host] [name]             # progress: output, last line, mem/cpu, next check-in
+rjob log gpu1 render [-n 100]
+rjob check gpu1 render --every 2h     # or --next 10min, --stall 30min|off, --check none; the job is untouched
+rjob stop gpu1 render                 # stops exactly that job
+rjob rm gpu1 render                   # forget an ended job
+rjob until gpu1 --max 5min -- sh -c 'docker ps | grep -q healthy'   # a short wait, ends MET or NOT MET
+```
+
+- **Hosts** are listed per machine in `~/.config/agent-tools/rjob.toml`; any other host is refused:
+  `hosts = ["gpu1", "nas"]` (names ssh knows). A host needs Linux with systemd and passwordless
+  `sudo`; nothing is installed there. Jobs run as your ssh user, or as root with `--root`.
+- **Secrets:** `--env-file x.enc.env [--env-key NAME]` decrypts a SOPS file here and passes each
+  variable as a systemd credential: never in argv, on the host's disk or in rjob's output.
+- **Defaults:** a check-in after 5 min, then every hour; a stall alert after 5 min without output.
+- **Records** are in `~/.rjob/jobs/` here and `~/.rjob/<name>/` on the host.
+
+Who gets woken:
+
+| Started from | How |
+|---|---|
+| OpenCode | A detached watcher posts to the session through `opencode api`. No setup. A lost watcher is replaced at the session's next `rjob` call |
+| Claude Code | The project's hooks (below) |
+| Anything else | Nobody; `start` says so. Check with `rjob status` |
+
+For Claude Code, in the project's `.claude/settings.json`: `rjob _arm` with `"asyncRewake": true`
+and `"timeout": 86400` on `Stop`, and on `PostToolUse` and `PostToolUseFailure` for `Bash` (with
+`"if": "Bash(rjob *)"`); `rjob _session-start` on `SessionStart`, which takes over jobs of sessions
+that are gone. Optional: `rjob _guard` on `PreToolUse` for `Bash|Monitor` denies hand-rolled remote
+jobs (`nohup`, wait loops, `pkill -f` over ssh) and names the rjob command to use. Without the hooks
+a Claude Code session isn't woken, although `start` says it is: rjob can't see them.
+
 ## Install
 
 ```bash
-cargo install --git https://github.com/wesleydv/agent-tools --root ~/.local   # just the binary
+cargo install --git https://github.com/wesleydv/agent-tools --root ~/.local   # just the binaries
 ```
 
 Or from a clone, to work on it:
 
 ```bash
 git clone git@github.com:wesleydv/agent-tools.git ~/code/agent-tools
-cd ~/code/agent-tools && cargo install --path . --root ~/.local   # -> ~/.local/bin/work
+cd ~/code/agent-tools && cargo install --path . --root ~/.local   # -> ~/.local/bin/work, rjob
 ```
 
 To update, run the same install again (from a clone, after `git pull`). A repo whose `.work.toml` has `requires = "x.y.z"`
@@ -131,7 +173,8 @@ systems = ["devices", "$1"]
 ## Development
 
 `cargo test` runs the unit tests and the end-to-end tests: the real binary against
-throwaway repos, covering ownership, the hook, pushing, the watcher and history. CI
+throwaway repos, covering ownership, the hook, pushing, the watcher and history, and
+`rjob` against a fake `ssh` and `opencode`. CI
 runs fmt, clippy (`-D warnings`) and the tests on every push.
 
 ## License

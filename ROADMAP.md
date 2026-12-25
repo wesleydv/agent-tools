@@ -1,6 +1,6 @@
 # Roadmap
 
-What `work` should grow into. Each item is a file in
+What `work` should grow into (`rjob` moved in on 2026-12-26). Each item is a file in
 [`todo/`](todo/) with the detail; this page is the order and the reasoning.
 
 ## Which tools belong here
@@ -29,15 +29,10 @@ here is refused when it adds a private name (README, Denylist).
 - [`work-lint`](todo/work-lint.md), after the conventions doc: `work lint` and a pre-commit check
   of staged `log/` and `todo/` front matter.
 
-## Phase 2: drift and long jobs (bigger, needs generalising)
+## Phase 2: drift (bigger, needs generalising)
 
 - [`work-drift`](todo/work-drift.md): diff repo-managed files against their live copies, locally
-  or over ssh, configured in `.work.toml`. Read-only. Before `rjob`: smaller, and it proves the
-  config-driven pattern.
-- [`rjob-move`](todo/rjob-move.md), last and in a quiet window: long remote jobs as systemd
-  units, as a second binary in a cargo workspace, with allowed hosts from per-machine config.
-  A second project already runs jobs through it (re-checked 2026-12-16); the todo records what
-  that use proved. Its wake-ups work for Claude Code and OpenCode since 2026-12-25.
+  or over ssh, configured in `.work.toml`. Read-only.
 
 ## Not now
 

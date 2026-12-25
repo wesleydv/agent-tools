@@ -8,5 +8,9 @@ deploy_paths = ['^src/']
 denylist = "~/.config/agent-tools/denylist-public"
 
 [[systems]]
+match = '^(src/rjob/|tests/rjob)'
+systems = ["rjob"]
+
+[[systems]]
 match = '^(src|tests)/'
 systems = ["work"]
