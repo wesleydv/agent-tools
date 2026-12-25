@@ -37,7 +37,7 @@ here is refused when it adds a private name (README, Denylist).
 - [`rjob-move`](todo/rjob-move.md), last and in a quiet window: long remote jobs as systemd
   units, as a second binary in a cargo workspace, with allowed hosts from per-machine config.
   A second project already runs jobs through it (re-checked 2026-12-16); the todo records what
-  that use proved and the wake gap to close before the move.
+  that use proved. Its wake-ups work for Claude Code and OpenCode since 2026-12-25.
 
 ## Not now
 
