@@ -44,7 +44,8 @@ work hook pre-commit [--all]                  # denylist check (below); --all: e
 ```
 
 `--agent` defaults to `$WORK_AGENT`. Records live in `<git-common-dir>/work/<slug>/`:
-local, never committed, shared by a repo's worktrees.
+local, never committed, shared by a repo's worktrees. Changes to them are serialised by a
+lock (`work/.lock`), so two agents can't claim the same file at the same moment.
 
 - `commit` refuses a file another open record has named, and leaves whatever else is
   staged alone. Afterwards it lists files that became dirty since the record started

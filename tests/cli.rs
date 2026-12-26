@@ -122,6 +122,57 @@ fn commit_takes_only_named_files_and_leaves_other_staging_alone() {
     assert_eq!(out(&git(&r.dir, &["diff", "--cached", "--name-only"])).trim(), "a");
 }
 
+/// Runs `work` with each argument list at the same time.
+fn at_once(r: &Repo, calls: &[Vec<String>]) -> Vec<Output> {
+    let go = std::sync::Barrier::new(calls.len());
+    std::thread::scope(|s| {
+        let running: Vec<_> = calls
+            .iter()
+            .map(|c| {
+                let go = &go;
+                s.spawn(move || {
+                    let args: Vec<&str> = c.iter().map(String::as_str).collect();
+                    go.wait();
+                    r.work(&args)
+                })
+            })
+            .collect();
+        running.into_iter().map(|h| h.join().unwrap()).collect()
+    })
+}
+
+#[test]
+fn simultaneous_claims_of_one_file_have_one_winner() {
+    let r = Repo::new("");
+    let slugs: Vec<String> = (0..6).map(|i| format!("s{i}")).collect();
+    for s in &slugs {
+        r.ok(&["start", s]);
+    }
+    for round in 0..8 {
+        let file = format!("f{round}");
+        let calls: Vec<Vec<String>> =
+            slugs.iter().map(|s| vec!["claim".into(), s.clone(), file.clone()]).collect();
+        let done = at_once(&r, &calls);
+        assert_eq!(done.iter().filter(|o| o.status.success()).count(), 1, "round {round}");
+        for o in done.iter().filter(|o| !o.status.success()) {
+            assert!(err(o).contains("already named by record"), "{}", err(o));
+        }
+    }
+}
+
+#[test]
+fn simultaneous_claims_by_one_record_are_all_kept() {
+    let r = Repo::new("");
+    r.ok(&["start", "s"]);
+    let files: Vec<String> = (0..8).map(|i| format!("g{i}")).collect();
+    let calls: Vec<Vec<String>> = files.iter().map(|f| vec!["claim".into(), "s".into(), f.clone()]).collect();
+    assert!(at_once(&r, &calls).iter().all(|o| o.status.success()));
+    let resumed = r.ok(&["start", "s"]);
+    for f in &files {
+        assert!(resumed.contains(&format!("named: {f}")), "{f} lost:\n{resumed}");
+    }
+}
+
 #[test]
 fn commit_takes_deletions_already_staged_with_git_rm() {
     let r = Repo::new("");

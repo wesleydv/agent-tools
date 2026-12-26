@@ -53,6 +53,18 @@ impl Store {
         Ok(Store { dir })
     }
 
+    /// Exclusive over every record until the returned file is dropped. Take it before
+    /// reading records you are about to change: without it two agents can both see a
+    /// file as free and both claim it. Never held while git commits, runs hooks or
+    /// pushes. The lock file stays: deleting it would let two holders each lock "the" file.
+    pub fn lock(&self) -> Result<fs::File> {
+        let p = self.dir.join(".lock");
+        let f = fs::OpenOptions::new().create(true).truncate(false).write(true).open(&p);
+        let f = f.with_context(|| format!("opening {}", p.display()))?;
+        f.lock().with_context(|| format!("locking {}", p.display()))?;
+        Ok(f)
+    }
+
     pub fn exists(&self, slug: &str) -> bool {
         self.dir.join(slug).is_dir()
     }

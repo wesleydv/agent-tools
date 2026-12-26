@@ -1,6 +1,6 @@
 [package]
 name = "agent-tools"
-version = "0.3.0"
+version = "0.3.1"
 edition = "2024"
 description = "Tools for repos that coding agents work in. work: who owns which uncommitted files, commit-on-approval, one history timeline, commit-msg rules. rjob: long remote jobs as systemd units that wake the session"
 license = "MIT OR Apache-2.0"

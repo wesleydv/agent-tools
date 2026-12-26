@@ -52,6 +52,7 @@ pub fn start(repo: &Repo, slug: &str, agent: &str) -> Result<i32> {
     if !store::valid_slug(slug) {
         bail!("slug: lowercase letters, digits, . _ - only, starting with a letter or digit");
     }
+    let _lock = repo.store.lock()?;
     if repo.store.exists(slug) {
         let mut rec = repo.store.load(slug)?;
         println!("resumed '{slug}' (opened {} by {})", rec.get("started").unwrap_or("?"), rec.agent());
@@ -74,6 +75,7 @@ pub fn start(repo: &Repo, slug: &str, agent: &str) -> Result<i32> {
 }
 
 pub fn claim(repo: &Repo, slug: &str, files: &[String]) -> Result<i32> {
+    let _lock = repo.store.lock()?;
     let mut rec = repo.store.load(slug)?;
     claim_into(repo, &mut rec, &norm(files))?;
     rec.touch();
@@ -82,11 +84,13 @@ pub fn claim(repo: &Repo, slug: &str, files: &[String]) -> Result<i32> {
 }
 
 pub fn commit(repo: &Repo, slug: &str, message: &[String], no_push: bool, files: &[String]) -> Result<i32> {
-    let mut rec = repo.store.load(slug)?;
     let files = norm(files);
+    let lock = repo.store.lock()?;
+    let mut rec = repo.store.load(slug)?;
     claim_into(repo, &mut rec, &files)?;
     rec.touch();
     rec.save()?;
+    drop(lock);
 
     // Stage exactly these paths (adds, edits, deletions), then commit only them:
     // whatever else is staged in the shared index stays staged and out of this commit.
@@ -141,6 +145,7 @@ pub fn commit(repo: &Repo, slug: &str, message: &[String], no_push: bool, files:
 }
 
 pub fn hold(repo: &Repo, slug: &str, reason: &str) -> Result<i32> {
+    let _lock = repo.store.lock()?;
     let mut rec = repo.store.load(slug)?;
     rec.set("hold", reason);
     rec.touch();
@@ -150,6 +155,7 @@ pub fn hold(repo: &Repo, slug: &str, reason: &str) -> Result<i32> {
 }
 
 pub fn done(repo: &Repo, slug: &str) -> Result<i32> {
+    let _lock = repo.store.lock()?;
     let rec = repo.store.load(slug)?;
     let dirty = git::dirty()?;
     let left: Vec<_> = rec.files.iter().filter(|f| dirty.contains(f)).cloned().collect();
