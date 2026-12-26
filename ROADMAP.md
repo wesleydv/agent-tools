@@ -25,7 +25,6 @@ here is refused when it adds a private name (README, Denylist).
 From the review of other projects on 2026-12-26 ([IDEAS.md](IDEAS.md)). These come before the
 conveniences below.
 
-- [`evidence-rule`](todo/evidence-rule.md): the workflow text asks for a check before "done".
 - [`work-note`](todo/work-note.md): notes on a record, for the session that resumes it.
 - [`no-verify-guard`](todo/no-verify-guard.md): an optional hook against skipping the git hooks.
 

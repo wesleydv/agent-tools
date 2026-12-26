@@ -12,6 +12,15 @@ hosts and wakes the agent session when they end.
 
 - **Approving a change approves its commit and push.** Agents ask before *making* a
   change that needs a go. Once it's approved, they commit and push it without asking again.
+- **Check before you commit.** Do this after your last edit, every time:
+  1. Pick a check that would fail if the change were broken: run the test, the build or the
+     changed command, or open the changed page or file.
+  2. Run it and read all of its output, including errors and the exit code.
+  3. Tell the owner what you ran and what it showed. If it failed, fix it or say it failed;
+     don't call it done.
+  - An earlier run, another agent's word or "should work" is not a check. If you can't check
+    it, say "not checked" and why. Never change a live system only to check something. What can
+    only be checked after a deploy is checked right after it.
 - **Work is done when it is committed.** The change, its todo update and its log entry
   (if any) go in one commit, pushed right away. Follow-ups (a scheduled check, a test
   result) are their own commits.
