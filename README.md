@@ -178,6 +178,8 @@ throwaway repos, covering ownership, the hook, pushing, the watcher and history,
 `rjob` against a fake `ssh` and `opencode`. CI
 runs fmt, clippy (`-D warnings`) and the tests on every push.
 
+Ideas taken from other projects, with their sources: [IDEAS.md](IDEAS.md).
+
 ## License
 
 MIT OR Apache-2.0, at your option: [LICENSE-MIT](LICENSE-MIT), [LICENSE-APACHE](LICENSE-APACHE).

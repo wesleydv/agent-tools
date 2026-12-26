@@ -20,6 +20,16 @@ A tool moves into agent-tools when all of these hold:
 The repo is public since 2026-11-22. Its own `.work.toml` names a local denylist, so a commit
 here is refused when it adds a private name (README, Denylist).
 
+## First: close the gaps in ownership
+
+From the review of other projects on 2026-12-26 ([IDEAS.md](IDEAS.md)). These come before the
+conveniences below.
+
+- [`work-worktrees`](todo/work-worktrees.md): records and checks that understand linked worktrees.
+- [`evidence-rule`](todo/evidence-rule.md): the workflow text asks for a check before "done".
+- [`work-note`](todo/work-note.md): notes on a record, for the session that resumes it.
+- [`no-verify-guard`](todo/no-verify-guard.md): an optional hook against skipping the git hooks.
+
 ## Phase 1: records (small, low risk)
 
 - [`work-todo`](todo/work-todo.md): `work todo` lists `todo/*.md` most urgent first, and

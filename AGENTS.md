@@ -22,6 +22,8 @@ reference that agents in those projects follow.
 - After a change: `cargo install --path . --root ~/.local` to update this Mac.
 - This repo follows its own workflow (README, The workflow): `work commit` with explicit
   files, a body on any change to `src/`, no attribution trailers.
+- **Ideas from other projects** are in [IDEAS.md](IDEAS.md): the source, the commit reviewed, what
+  was taken or left out, and how to check for updates. Building on one? Read the original first.
 - **Open work** is in `todo/<slug>.md`, one file per item, in the same front-matter format the
   projects use (quoted `title`, `systems`, `priority`, `status`, `brief`, `created`); `ls todo/`
   until `work todo` exists. Only what is left; `git rm` the file in the commit that finishes it.
