@@ -1,6 +1,7 @@
 //! Work records: `<git-common-dir>/work/<slug>/` with `meta` (key=value),
 //! `snapshot` (paths already dirty at start: someone else's) and `files`
-//! (paths this record has named). Local, never committed, shared by worktrees.
+//! (paths this record has named). Paths are relative to the worktree in `meta`
+//! (`worktree=`; records from before 0.4 have none). Local, never committed, shared by worktrees.
 
 use anyhow::{Context, Result, bail};
 use chrono::{DateTime, FixedOffset, Local};
@@ -98,25 +99,39 @@ impl Store {
         slugs.iter().map(|s| self.load(s)).collect()
     }
 
-    pub fn create(&self, slug: &str, agent: &str, snapshot: Vec<String>) -> Result<Record> {
+    pub fn create(&self, slug: &str, agent: &str, worktree: &str, snapshot: Vec<String>) -> Result<Record> {
         let dir = self.dir.join(slug);
         fs::create_dir_all(&dir)?;
         let t = now();
         let rec = Record {
             slug: slug.to_string(),
-            meta: vec![("agent".into(), agent.into()), ("started".into(), t.clone()), ("updated".into(), t)],
+            meta: vec![
+                ("agent".into(), agent.into()),
+                ("worktree".into(), worktree.into()),
+                ("started".into(), t.clone()),
+                ("updated".into(), t),
+            ],
             files: Vec::new(),
             snapshot,
             dir,
         };
-        write_atomic(&rec.dir.join("snapshot"), &lines(&rec.snapshot))?;
+        rec.save_snapshot()?;
         rec.save()?;
         Ok(rec)
     }
 
-    /// The open record that has named `path`, other than `except`.
-    pub fn owner<'a>(records: &'a [Record], path: &str, except: Option<&str>) -> Option<&'a Record> {
-        records.iter().find(|r| Some(r.slug.as_str()) != except && r.files.iter().any(|f| f == path))
+    /// The open record that has named `path` in worktree `tree`, other than `except`.
+    pub fn owner<'a>(
+        records: &'a [Record],
+        tree: &str,
+        path: &str,
+        except: Option<&str>,
+    ) -> Option<&'a Record> {
+        records.iter().find(|r| {
+            Some(r.slug.as_str()) != except
+                && r.worktree().is_none_or(|w| w == tree)
+                && r.files.iter().any(|f| f == path)
+        })
     }
 }
 
@@ -140,6 +155,15 @@ impl Record {
 
     pub fn agent(&self) -> &str {
         self.get("agent").unwrap_or("unknown")
+    }
+
+    /// None for a record from before 0.4: its files could be in any worktree.
+    pub fn worktree(&self) -> Option<&str> {
+        self.get("worktree")
+    }
+
+    pub fn save_snapshot(&self) -> Result<()> {
+        write_atomic(&self.dir.join("snapshot"), &lines(&self.snapshot))
     }
 
     pub fn save(&self) -> Result<()> {

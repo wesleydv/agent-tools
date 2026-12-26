@@ -483,3 +483,164 @@ fn denylist_per_repo_file_and_bad_entries() {
     assert!(e.contains("line 2 of") && e.contains("not a valid regex"), "{e}");
     assert_private(&e);
 }
+
+/// A linked worktree next to the repo, on its own new branch.
+fn linked(r: &Repo, name: &str) -> PathBuf {
+    let dir = r.dir.parent().unwrap().join(name);
+    git(&r.dir, &["worktree", "add", "-q", "-b", name, dir.to_str().unwrap()]);
+    dir
+}
+
+fn work_in(r: &Repo, dir: &Path, args: &[&str]) -> Output {
+    let mut c = Command::new(BIN);
+    c.args(args).current_dir(dir).env("XDG_CONFIG_HOME", &r.config_home).env_remove("WORK_AGENT");
+    c.output().unwrap()
+}
+
+fn ok_in(r: &Repo, dir: &Path, args: &[&str]) -> String {
+    let o = work_in(r, dir, args);
+    assert!(o.status.success(), "work {args:?} failed:\n{}\n{}", out(&o), err(&o));
+    out(&o)
+}
+
+#[test]
+fn done_from_another_worktree_checks_the_records_own() {
+    let r = Repo::new("");
+    let wt = linked(&r, "feat");
+    ok_in(&r, &wt, &["start", "x"]);
+    write(&wt, "a", "a2");
+    ok_in(&r, &wt, &["claim", "x", "a"]);
+    let e = r.fails(&["done", "x"]);
+    assert!(e.contains("uncommitted files in the worktree") && e.contains("feat"), "{e}");
+    let s = r.ok(&["status"]);
+    assert!(s.contains("1 dirty  in ") && s.contains("    a\n"), "{s}");
+    assert!(s.contains("[feat]: 1 dirty (0 named by no record), no commits missing from main"), "{s}");
+    ok_in(&r, &wt, &["commit", "x", "-m", "a", "--", "a"]);
+    r.ok(&["done", "x"]);
+}
+
+#[test]
+fn each_worktree_has_its_own_copy_of_a_file() {
+    let r = Repo::new("");
+    let wt = linked(&r, "feat");
+    ok_in(&r, &wt, &["start", "x"]);
+    ok_in(&r, &wt, &["claim", "x", "a"]);
+    r.ok(&["start", "y"]);
+    r.write("a", "main's edit");
+    r.ok(&["commit", "y", "-m", "a", "--", "a"]);
+    // Within one worktree it is still refused.
+    ok_in(&r, &wt, &["start", "z"]);
+    assert!(err(&work_in(&r, &wt, &["claim", "z", "a"])).contains("already named by record 'x'"));
+}
+
+#[test]
+fn a_record_moves_to_another_worktree_only_when_nothing_stays_behind() {
+    let r = Repo::new("");
+    let wt = linked(&r, "feat");
+    ok_in(&r, &wt, &["start", "x"]);
+    write(&wt, "a", "a2");
+    ok_in(&r, &wt, &["claim", "x", "a"]);
+    let e = r.fails(&["claim", "x", "b"]);
+    assert!(e.contains("belongs to the worktree") && e.contains("feat"), "{e}");
+    assert!(r.fails(&["start", "x"]).contains("continue there"));
+    ok_in(&r, &wt, &["commit", "x", "-m", "a", "--", "a"]);
+    r.write("b", "dirty before the move");
+    let o = r.ok(&["start", "x"]);
+    assert!(o.contains("moved 'x' here") && !o.contains("named:"), "{o}");
+    r.write("c", "c2");
+    let o = r.ok(&["commit", "x", "-m", "c", "--", "c"]);
+    assert!(!o.contains("  b"), "b was dirty before the move:\n{o}");
+}
+
+#[test]
+fn a_removed_worktree_does_not_block_its_record_but_a_broken_one_does() {
+    let r = Repo::new("");
+    let wt = linked(&r, "feat");
+    ok_in(&r, &wt, &["start", "x"]);
+    write(&wt, "a", "a2");
+    ok_in(&r, &wt, &["claim", "x", "a"]);
+    let link = fs::read_to_string(wt.join(".git")).unwrap();
+    fs::remove_file(wt.join(".git")).unwrap();
+    assert!(r.fails(&["done", "x"]).contains("git can't open the worktree"));
+    let s = r.ok(&["status"]);
+    assert!(
+        s.contains("git can't read it: check by hand") && s.contains("its worktree can't be found"),
+        "{s}"
+    );
+    fs::write(wt.join(".git"), link).unwrap();
+    git(&r.dir, &["worktree", "remove", "--force", wt.to_str().unwrap()]);
+    assert!(r.ok(&["status"]).contains("its worktree was removed"));
+    assert!(r.ok(&["done", "x"]).contains("was removed"));
+}
+
+#[test]
+fn a_moved_worktree_keeps_its_record() {
+    let r = Repo::new("");
+    let wt = linked(&r, "feat");
+    ok_in(&r, &wt, &["start", "x"]);
+    write(&wt, "a", "a2");
+    ok_in(&r, &wt, &["claim", "x", "a"]);
+    let to = r.dir.parent().unwrap().join("else where");
+    git(&r.dir, &["worktree", "move", wt.to_str().unwrap(), to.to_str().unwrap()]);
+    assert!(r.fails(&["done", "x"]).contains("else where"));
+}
+
+#[test]
+fn status_labels_other_worktrees() {
+    let r = Repo::new("");
+    let new = linked(&r, "new");
+    let picked = linked(&r, "picked");
+    linked(&r, "even");
+    for (dir, f) in [(&new, "n"), (&picked, "p")] {
+        write(dir, f, f);
+        git(dir, &["add", f]);
+        git(dir, &["commit", "-qm", f, "--no-verify"]);
+    }
+    r.write("b", "main moves on");
+    git(&r.dir, &["commit", "-qam", "b", "--no-verify"]);
+    git(&r.dir, &["cherry-pick", "picked"]);
+    // One inside the main checkout is not an orphan there.
+    git(&r.dir, &["worktree", "add", "-q", "--detach", "inside"]);
+    write(&new, "left", "x");
+    let s = r.ok(&["status"]);
+    assert!(
+        s.contains("[new]: 1 dirty (1 named by no record), 1 commit(s) not on main, untouched 0m"),
+        "{s}"
+    );
+    assert!(s.contains("[picked]: clean, its commits are on main under other hashes"), "{s}");
+    assert!(s.contains("[even]: clean, no commits missing from main"), "{s}");
+    assert!(s.contains("[no branch]: clean"), "{s}");
+    assert!(!s.contains("dirty, named by no record"), "{s}");
+}
+
+#[test]
+fn check_covers_worktrees_with_a_record_and_leaves_plain_git_ones_alone() {
+    let r = Repo::new("");
+    let plain = linked(&r, "plain");
+    let feat = linked(&r, "feat");
+    write(&plain, "delegate", "x");
+    r.ok(&["check", "--orphan-age", "0s"]);
+    ok_in(&r, &feat, &["start", "x"]);
+    write(&feat, "forgotten", "x");
+    let o = r.fails(&["check", "--orphan-age", "0s"]);
+    assert!(o.contains("feat: 1 dirty file(s)") && o.contains("forgotten"), "{o}");
+    assert!(!o.contains("delegate"), "{o}");
+}
+
+#[test]
+fn a_record_without_a_worktree_still_works() {
+    let r = Repo::new("");
+    let wt = linked(&r, "feat");
+    r.ok(&["start", "old"]);
+    r.ok(&["claim", "old", "a"]);
+    let meta = r.dir.join(".git/work/old/meta");
+    let text = fs::read_to_string(&meta).unwrap().replace("worktree=main\n", "");
+    fs::write(&meta, text).unwrap();
+    // Its files could be anywhere: named everywhere, as before 0.4.
+    ok_in(&r, &wt, &["start", "x"]);
+    assert!(err(&work_in(&r, &wt, &["claim", "x", "a"])).contains("already named by record 'old'"));
+    r.ok(&["start", "old"]);
+    assert!(fs::read_to_string(&meta).unwrap().contains("worktree=main\n"));
+    ok_in(&r, &wt, &["claim", "x", "a"]);
+    r.ok(&["done", "old"]);
+}

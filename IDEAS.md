@@ -27,8 +27,8 @@ Paths are in the source repo, at the commit above.
 | Idea | Source | Here |
 |---|---|---|
 | Claim atomically | ECC `scripts/work-items.js`, `scripts/lib/control-pane/work-item-mutations.js` (a database transaction) | Done in 0.3.1, with a lock file instead of a database: `Store::lock` in `src/store.rs` |
-| Never delete uncommitted or unmerged work without an explicit go | Superpowers `skills/finishing-a-development-branch/SKILL.md`; ECC `scripts/lib/worktree-lifecycle/lifecycle.js` (`planCleanup`) | Done in one project's own delegate script; the report is [`work-worktrees`](todo/work-worktrees.md) |
-| Label worktrees dirty, merged, conflicting or stale | ECC `scripts/worktree-lifecycle.js`, `scripts/lib/worktree-lifecycle/` | [`work-worktrees`](todo/work-worktrees.md) |
+| Never delete uncommitted or unmerged work without an explicit go | Superpowers `skills/finishing-a-development-branch/SKILL.md`; ECC `scripts/lib/worktree-lifecycle/lifecycle.js` (`planCleanup`) | Done in one project's own delegate script; `work` itself never removes a worktree |
+| Label worktrees dirty, merged, conflicting or stale | ECC `scripts/worktree-lifecycle.js`, `scripts/lib/worktree-lifecycle/` | Done in 0.4.0: `work status`, `src/worktree.rs`. Without conflict prediction; cherry-picked commits count as merged, and an unreadable worktree is reported (ECC's `isDirty` calls it clean) |
 | Evidence before "done" | Superpowers `skills/verification-before-completion/SKILL.md` | [`evidence-rule`](todo/evidence-rule.md) |
 | Test instructions on agents: without the rule first, then with it | Superpowers `skills/writing-skills/SKILL.md` | [`evidence-rule`](todo/evidence-rule.md), its first use |
 | Progress notes that survive compaction | Superpowers `skills/executing-plans/SKILL.md` (the ledger); ECC `commands/save-session.md` (what worked, what failed, next step) | [`work-note`](todo/work-note.md) |

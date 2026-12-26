@@ -51,6 +51,14 @@ lock (`work/.lock`), so two agents can't claim the same file at the same moment.
   staged alone. Afterwards it lists files that became dirty since the record started
   and nobody named (a forgotten shell edit, or another agent's work).
 - If the push is refused, it stops and says so. It never rebases under other agents.
+- **Linked worktrees:** a record belongs to the worktree it was started in, and names files
+  there: the same path in another worktree is another copy. `claim` and `commit` run in that
+  worktree; `done` checks it from anywhere. `work start <slug>` in another worktree moves the
+  record there, unless its files are still uncommitted in the old one.
+- `status` lists the other worktrees with what they hold: dirty files, commits not on the main
+  checkout's branch, how long untouched. It removes nothing. `check` and the watcher cover the
+  main checkout and every worktree with a record; one without a record (an agent using plain
+  git there) only shows in `status`. A worktree git can't read is reported, never called clean.
 - **Adopting orphans:** dirty files named by no record are left from a session that
   never finished. Read the diff (for config, compare with what actually runs), then
   `work start adopt-<slug>` and commit them with a message that says they were adopted.

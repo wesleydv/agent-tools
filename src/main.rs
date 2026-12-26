@@ -6,6 +6,7 @@ mod hook;
 mod store;
 mod watch;
 mod work;
+mod worktree;
 
 use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
@@ -114,6 +115,9 @@ enum HookCmd {
 pub struct Repo {
     pub root: PathBuf,
     pub git_dir: PathBuf,
+    pub common: PathBuf,
+    /// Which worktree this is (`worktree::id`).
+    pub here: String,
     pub store: store::Store,
     pub cfg: config::Config,
 }
@@ -129,10 +133,13 @@ impl Repo {
         };
         let common = abs(git::out(&["rev-parse", "--git-common-dir"])?);
         let git_dir = abs(git::out(&["rev-parse", "--git-dir"])?);
+        let here = worktree::id(&common, &git_dir).context("can't tell which worktree this is")?;
         Ok(Repo {
+            here,
             store: store::Store::new(common.join("work"))?,
             cfg: config::Config::load(&root)?,
             git_dir,
+            common,
             root,
         })
     }
